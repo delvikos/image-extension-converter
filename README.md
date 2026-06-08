@@ -1,6 +1,16 @@
 # Image Extension Changer
 
-[placeholder]
+
+
+## Usage
+Run from console:
+```bash
+imgexc --extension [extension] --input [input-directory] --output [output-directory = optional]
+
+or
+
+imgexc -e [extension] -i [input-directory] -o [output-directory = optional]
+```
 
 ## Build Instructions
 
