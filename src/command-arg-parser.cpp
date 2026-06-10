@@ -9,55 +9,107 @@ namespace imgexc
 		"er2"
 	} };
 
-	CommandArgParser::ArgContainer& CommandArgParser::ArgContainer::Label(std::string label) &
-	{
-		label_ = std::move(label);
+
+
+	CommandArgParser::ArgWrapper& imgexc::CommandArgParser::ArgWrapper::Label(std::string label)& {
+
+		// Check other arg labels
+		assert(std::find_if(parent_parser_.args_.begin(), parent_parser_.args_.end(),
+			[&](const auto& a) -> bool {
+				return a.label_ == label;
+			})
+			== parent_parser_.args_.end()
+			&& "imgexc::CommandArgParser::ArgWrapper::Label(): Arg with this label already exists!");
+
+		template_.label_ = std::move(label);
 		return *this;
 	}
 
-	CommandArgParser::ArgContainer& CommandArgParser::ArgContainer::Keys(std::initializer_list<std::string> key_list) &
+	CommandArgParser::ArgWrapper& imgexc::CommandArgParser::ArgWrapper::Keys(std::initializer_list<std::string> key_list)&
 	{
+		// Check if key_list is empty
+		assert(static_cast<bool>(key_list.size()) && "imgexc::CommandArgParser::ArgWrapper::Keys() No keys!");
+
 		for (const auto& it : key_list)
 		{
-			int key_size(it.size());
+			// Check if key is empty
+			size_t size{ it.size() };
+			assert(static_cast<bool>(size) && "imgexc::CommandArgParser::ArgWrapper::Keys() Empty key!");
 
-			if (!key_size)
-				continue;
-
-			if (key_size > 1)
+			// Process short key
+			if (size == 1)
 			{
-				keys_.push_back(it);
+				if (!template_.has_short_key) template_.keys_.push_front("");
+				template_.has_short_key = true;
+
+				// Check this arg's short keys
+				assert(!template_.keys_.front().contains(it) && "imgexc::CommandArgParser::ArgWrapper::Keys() Arg has equal keys!");
+
+				// Check other args' short keys
+				assert(std::find_if(parent_parser_.args_.begin(), parent_parser_.args_.end(),
+					[&](const auto& a) -> bool {
+						if (!a.has_short_key) return false;
+						return a.keys_.front().contains(it);
+					})
+					== parent_parser_.args_.end()
+					&& "imgexc::CommandArgParser::ArgWrapper::Label(): Arg with this key already exists!");
+
+				template_.keys_.front() += it;
 			}
+			// Process long key
 			else
 			{
-				keys_.push_front(it);
+				// Check this arg's long keys
+				assert(std::find(template_.keys_.begin(), template_.keys_.end(), it) == template_.keys_.end() && "imgexc::CommandArgParser::ArgWrapper::Keys() Arg has equal keys!");
+
+				// Check other args' long keys
+				assert(std::find_if(parent_parser_.args_.begin(), parent_parser_.args_.end(), 
+					[&](const auto& a) -> bool
+					{
+						return (std::find(a.keys_.begin(), a.keys_.end(), it) != a.keys_.end());
+					}) 
+					== parent_parser_.args_.end() 
+					&& "imgexc::CommandArgParser::ArgWrapper::Label(): Arg with this key already exists!");
+				
+				template_.keys_.push_back(it);
 			}
 		}
+
 		return *this;
 	}
 
-	CommandArgParser::ArgContainer& CommandArgParser::ArgContainer::RequiredArg(bool required) &
+	CommandArgParser::ArgWrapper& imgexc::CommandArgParser::ArgWrapper::RequiredArg(bool required)&
 	{
-		is_arg_required_ = required;
+		template_.is_arg_required_ = required;
 		return *this;
 	}
 
-	CommandArgParser::ArgContainer& CommandArgParser::ArgContainer::RequiedParam(bool required) &
+	CommandArgParser::ArgWrapper& imgexc::CommandArgParser::ArgWrapper::RequiedParam(bool required)&
 	{
-		is_param_required_ = required;
+		template_.is_param_required_ = required;
 		return *this;
 	}
 
-	CommandArgParser::ArgContainer& CommandArgParser::ArgContainer::Help(std::string help_message) &
+	CommandArgParser::ArgWrapper& imgexc::CommandArgParser::ArgWrapper::Description(std::string description)&
 	{
-		help_message_ = std::move(help_message);
+		template_.description_ = std::move(description);
 		return *this;
 	}
 
-	CommandArgParser::ArgContainer& CommandArgParser::BeginArg() &
+	void CommandArgParser::ArgWrapper::EndArg()&
 	{
-		args_.push_back(ArgContainer());
-		return args_.back();
+		parent_parser_.args_.push_back(std::move(template_));
+		parent_parser_.arg_template_.reset(nullptr);
+	}
+
+	CommandArgParser::ArgWrapper::ArgWrapper(CommandArgParser& parser) : parent_parser_{ parser }
+	{
+	}
+
+	CommandArgParser::ArgWrapper& CommandArgParser::BeginArg() &
+	{
+		arg_template_.reset(new ArgWrapper(*this));
+		return (*arg_template_);
 	}
 
 	std::string CommandArgParser::GetErrorMessage()&
