@@ -5,11 +5,16 @@ namespace imgexc
 {
 	class test_CommandArgParser : public ::testing::Test
 	{
-	protected:
+	public:
 		imgexc::CommandArgParser parser;
 		std::list<CommandArgParser::ArgTemplate>& GetArgs()
 		{
-			return parser.args_;
+			return parser.arg_signatures_;
+		}
+		bool Tokenize(std::string_view raw_string)
+		{
+			std::list<std::string> tokens;
+			return parser.Tokenize(raw_string, tokens);
 		}
 	};
 
@@ -157,5 +162,61 @@ namespace imgexc
 			}, "");
 	}
 #pragma endregion ARG_CREATION
+#pragma region TOKENIZE
+	TEST_F(test_CommandArgParser, TokenizeCorrect)
+	{
+		EXPECT_TRUE(Tokenize("-v"));
+		EXPECT_TRUE(Tokenize("--help"));
+		EXPECT_TRUE(Tokenize("-Vad"));
+		EXPECT_TRUE(Tokenize("-a -f"));
+		EXPECT_TRUE(Tokenize("-b --ca"));
+		EXPECT_TRUE(Tokenize("--addf --bvb"));
+		EXPECT_TRUE(Tokenize("-f a"));
+		EXPECT_TRUE(Tokenize("-a a --vvd df"));
+		EXPECT_TRUE(Tokenize("-i a b c d"));
+		EXPECT_TRUE(Tokenize("a"));
+		EXPECT_TRUE(Tokenize("asddf"));
 
+
+		EXPECT_TRUE(Tokenize("--output \"C:\\Program Files\\App\"")) << "Quotes: \"";
+		EXPECT_TRUE(Tokenize("-m 'hello world'")) << "Quotes: \'";
+		EXPECT_TRUE(Tokenize("-m \'\'")) << "Key, Quotes, empty: \'";
+		EXPECT_TRUE(Tokenize("-m \"\"")) << "Key, Quotes, empty: \'";
+		EXPECT_TRUE(Tokenize("\"\"")) << "Quotes, empty: \"";
+		EXPECT_TRUE(Tokenize("\'\'")) << "Quotes, empty: \'";
+
+		EXPECT_TRUE(Tokenize("-a    -b       --c")) << "Multiple space";
+		EXPECT_TRUE(Tokenize("")) << "Empty input";
+		EXPECT_TRUE(Tokenize("   ")) << "Space input";
+		EXPECT_TRUE(Tokenize("   -m \"abc\"   ")) << "Trailing spaces after quotes at the end";
+		
+		EXPECT_TRUE(Tokenize("-m \"abc\"")) << "Closing quote at the very end of the string";
+	}
+
+	TEST_F(test_CommandArgParser, TokenizeInCorrect)
+	{
+		EXPECT_FALSE(Tokenize("-f \"unclosed string")) << "Unclosed quote \"";
+		EXPECT_FALSE(Tokenize("-f \'unclosed string")) << "Unclosed quote \'";
+		EXPECT_FALSE(Tokenize("--name \'wrong\"")) << "Different quotes \'\"";
+		EXPECT_FALSE(Tokenize("--name \"wrong\'")) << "Different quotes \"\'";
+		EXPECT_FALSE(Tokenize("-m \"hello'")) << "Different quotes \"\'";
+		EXPECT_FALSE(Tokenize("-m 'hello\"")) << "Different quotes \"\'";
+
+		EXPECT_FALSE(Tokenize("-f \"unclosed string")) << "Missing closing double quote";
+		EXPECT_FALSE(Tokenize("--name 'wrong")) << "Missing closing single quote";
+		EXPECT_FALSE(Tokenize("\"")) << "Single double quote character";
+		EXPECT_FALSE(Tokenize("\'")) << "Single single quote character";
+
+		EXPECT_FALSE(Tokenize("-m \"hello\"world")) << "Text attached";
+		EXPECT_FALSE(Tokenize("'hello'world -v")) << "Text attached";
+		EXPECT_FALSE(Tokenize("'hello'--world -v")) << "Text attached";
+
+		EXPECT_FALSE(Tokenize("-he'llo")) << "Quote within";
+		EXPECT_FALSE(Tokenize("he'llo")) << "Quote within";
+		EXPECT_FALSE(Tokenize("--he'llo")) << "Quote within";
+		EXPECT_FALSE(Tokenize("-he\"llo")) << "Quote within";
+		EXPECT_FALSE(Tokenize("asd he'llo")) << "Quote within";
+		EXPECT_FALSE(Tokenize("asdf he\"llo")) << "Quote within";
+	}
+#pragma endregion
 }
