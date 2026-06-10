@@ -1,9 +1,12 @@
 #include <string>
 #include <list>
-#include <array>
+#include <unordered_map>
 #include <initializer_list>
 #include <memory>
 #include <cassert>
+#include <optional>
+#include <functional>
+#include <format>
 
 namespace imgexc
 {
@@ -38,43 +41,44 @@ namespace imgexc
 			ArgWrapper(CommandArgParser& parser);
 			friend class CommandArgParser;
 		};
+		using ArgContainer = std::list<std::string>;
 	private:
-		int ProcessArgs_impl(std::list<std::string>&& lexems);
-	
-	private:
-		int error_ = 0;
-		static const std::array<std::string, 3> error_messages_;
+		bool ProcessArgs_impl(std::list<std::string>&& lexems);
 
+		bool Tokenize(std::string_view raw_string, std::list<std::string>& tokens)&;
+	private:
 		std::unique_ptr<ArgWrapper> arg_template_;
 
-		std::list<ArgTemplate> args_;
+		std::list<ArgTemplate> arg_signatures_;
+		std::unordered_map<std::string_view,ArgContainer> arg_parsed_;
+
+		bool correct_parsed_ = false;
+		std::string error_message_;
 	public:
 		/*
 		*	Begins arg settings;
 		*/
 		ArgWrapper& BeginArg() &;
-
 		/*
 		*	Processes string. Returns 0 if input is correct.
 		*/
-		int ProcessArgs(std::string input) &;
+		bool ProcessArgs(std::string input) &;
 		/*
 		*	Processes char* array. Returns 0 if input is correct.
 		*/
-		int ProcessArgs(int argc, char** argv) &;
-		/*
-		*	Returns error message or "" if input is correct.
-		*/
-		std::string GetErrorMessage() &;
+		bool ProcessArgs(int argc, char** argv) &;
 
-		// GET ARG FUNC
+		std::string GetDescription() &;
+
+		std::string GetError();
+
+		std::optional<std::reference_wrapper<const CommandArgParser::ArgContainer>> GetParams(std::string arg_label)&;
+		// help
+		// error
+		//mutex
 
 #ifdef IMGEXC_TEST
 		friend class test_CommandArgParser;
 #endif // IMGEXC_TEST
-
 	};
-#ifdef IMGEXC_TEST
-	class test_CommandArgParser;
-#endif // IMGEXC_TEST
 }

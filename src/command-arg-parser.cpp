@@ -2,23 +2,14 @@
 
 namespace imgexc
 {
-	const std::array<std::string, 3> CommandArgParser::error_messages_
-	{ {
-		"error: \" expected;",
-		"error: \' expected;",
-		"er2"
-	} };
-
-
-
 	CommandArgParser::ArgWrapper& imgexc::CommandArgParser::ArgWrapper::Label(std::string label)& {
 
 		// Check other arg labels
-		assert(std::find_if(parent_parser_.args_.begin(), parent_parser_.args_.end(),
+		assert(std::find_if(parent_parser_.arg_signatures_.begin(), parent_parser_.arg_signatures_.end(),
 			[&](const auto& a) -> bool {
 				return a.label_ == label;
 			})
-			== parent_parser_.args_.end()
+			== parent_parser_.arg_signatures_.end()
 			&& "imgexc::CommandArgParser::ArgWrapper::Label(): Arg with this label already exists!");
 
 		template_.label_ = std::move(label);
@@ -46,12 +37,12 @@ namespace imgexc
 				assert(!template_.keys_.front().contains(it) && "imgexc::CommandArgParser::ArgWrapper::Keys() Arg has equal keys!");
 
 				// Check other args' short keys
-				assert(std::find_if(parent_parser_.args_.begin(), parent_parser_.args_.end(),
+				assert(std::find_if(parent_parser_.arg_signatures_.begin(), parent_parser_.arg_signatures_.end(),
 					[&](const auto& a) -> bool {
 						if (!a.has_short_key) return false;
 						return a.keys_.front().contains(it);
 					})
-					== parent_parser_.args_.end()
+					== parent_parser_.arg_signatures_.end()
 					&& "imgexc::CommandArgParser::ArgWrapper::Label(): Arg with this key already exists!");
 
 				template_.keys_.front() += it;
@@ -63,12 +54,12 @@ namespace imgexc
 				assert(std::find(template_.keys_.begin(), template_.keys_.end(), it) == template_.keys_.end() && "imgexc::CommandArgParser::ArgWrapper::Keys() Arg has equal keys!");
 
 				// Check other args' long keys
-				assert(std::find_if(parent_parser_.args_.begin(), parent_parser_.args_.end(), 
+				assert(std::find_if(parent_parser_.arg_signatures_.begin(), parent_parser_.arg_signatures_.end(), 
 					[&](const auto& a) -> bool
 					{
 						return (std::find(a.keys_.begin(), a.keys_.end(), it) != a.keys_.end());
 					}) 
-					== parent_parser_.args_.end() 
+					== parent_parser_.arg_signatures_.end() 
 					&& "imgexc::CommandArgParser::ArgWrapper::Label(): Arg with this key already exists!");
 				
 				template_.keys_.push_back(it);
@@ -98,7 +89,7 @@ namespace imgexc
 
 	void CommandArgParser::ArgWrapper::EndArg()&
 	{
-		parent_parser_.args_.push_back(std::move(template_));
+		parent_parser_.arg_signatures_.push_back(std::move(template_));
 		parent_parser_.arg_template_.reset(nullptr);
 	}
 
@@ -112,33 +103,58 @@ namespace imgexc
 		return (*arg_template_);
 	}
 
-	std::string CommandArgParser::GetErrorMessage()&
+	bool CommandArgParser::ProcessArgs(std::string input)&
 	{
-		return error_messages_[error_];
+		std::list<std::string> tokens;
+		if (!Tokenize(input, tokens)) return false;
+
+		return ProcessArgs_impl(std::move(tokens));
 	}
 
-	int CommandArgParser::ProcessArgs(std::string input)&
+	bool CommandArgParser::ProcessArgs(int argc, char** argv)&
 	{
-		std::list<std::string> lexems;
-		
-		for (std::string::size_type first{ input.find_first_not_of(' ')}; first != std::string::npos;)
+
+
+		return false;
+	}
+
+	std::optional<std::reference_wrapper<const CommandArgParser::ArgContainer>> CommandArgParser::GetParams(std::string arg_label)&
+	{
+		auto it{ arg_parsed_.find(arg_label) };
+		if (!correct_parsed_ || it == arg_parsed_.end()) return std::nullopt;
+		else return std::cref(it->second);
+	}
+
+	bool imgexc::CommandArgParser::Tokenize(std::string_view raw_string, std::list<std::string>& tokens)&
+	{
+		if (raw_string.empty())	return true;
+
+		for (std::string::size_type first{ raw_string.find_first_not_of(' ') }; first != std::string::npos;)
 		{
 			std::string::size_type second{};
-			
+			std::string token;
 			// Process quotes
 			bool quotes{ false };
-			if (input[first] == '\"')
+			if (raw_string[first] == '\"')
 			{
-				second = input.find_first_of('\"', first + 1);
+				second = raw_string.find_first_of('\"', first + 1);
 
-				if (second == std::string::npos) error_ = 1; return 1;
+				if (second == std::string::npos)
+				{
+					error_message_ = std::format("caution: \" was expected. ({})", raw_string.substr(first));
+					return false;
+				}
 
 				quotes = true;
 			}
-			else if (input[first] == '\'')
+			else if (raw_string[first] == '\'')
 			{
-				second = input.find_first_of('\'', first + 1);
-				if (second == std::string::npos) error_ = 2;  return 2;
+				second = raw_string.find_first_of('\'', first + 1);
+				if (second == std::string::npos)
+				{
+					error_message_ = std::format("caution: \' was expected. ({})", raw_string.substr(first));
+					return false;
+				}
 
 				quotes = true;
 			}
@@ -147,53 +163,46 @@ namespace imgexc
 			if (quotes)
 			{
 				// Skip quotes, adds zero string no symbols between quotes
-				if ( (first + 1) < (second - 1) )
+				token = raw_string.substr(first + 1, second - first - 1);
+
+				///////!!!!!!!!!!!!
+				// Step and check attached variant: "fadf"asdas || "asdas"-v
+				if (raw_string.size() >= second && raw_string[second+1] != ' ')
 				{
-					lexems.push_back(input.substr(first + 1, second - 1));
-					
+					error_message_ = std::format("caution: attached arg/param ({})", raw_string.substr(first));
+					return false;
 				}
-				else
-				{
-					lexems.push_back(std::string());
-				}
+				second = raw_string.find_first_of(' ', second);
+				////////////!
 			}
 			else
 			{
-				second = input.find_first_of(' ', first + 1);
-				if (second == std::string::npos) second = input.size();
+				second = raw_string.find_first_of(' ', first + 1);
+				if (second == std::string::npos) second = raw_string.size();
 
-				//   -rf asdfdf --esp adf//
-				lexems.push_back(input.substr(first, second - 1));
+				token = std::string(raw_string.substr(first, second - first));
+				if (token.contains("\'\""))
+				{
+					error_message_ = std::format("caution: quote within arg/param. ({})", token);
+					return false;
+				}
 			}
 
-			first = input.find_first_not_of(' ', second + 1);
+			tokens.push_back(token);
+
+			first = raw_string.find_first_not_of(' ', second);
 		}
-		
-		error_ = CommandArgParser::ProcessArgs_impl(std::move(lexems));
-		return error_;
+
+		return true;
 	}
 
-	//////
-	int CommandArgParser::ProcessArgs(int argc, char** argv)&
+	bool CommandArgParser::ProcessArgs_impl(std::list<std::string>&& lexems)
 	{
-		std::list<std::string> lexems;
 
 
 
-		error_ = CommandArgParser::ProcessArgs_impl(std::move(lexems));
-		return error_;
+
+		correct_parsed_ = true;
+		return true;
 	}
-
-
-
-
-
-
-	///////
-	int CommandArgParser::ProcessArgs_impl(std::list<std::string>&& lexems)
-	{
-		return error_;
-	}
-
-	// get arg func
 }
