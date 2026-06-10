@@ -49,9 +49,8 @@ endif()
 # _Resource
 
 # Tests
-if( (${PROJECT_NAME}_build_tests) AND (NOT CMAKE_BUILD_TYPE STREQUAL "Release") )
+if( ${PROJECT_NAME}_build_tests AND (NOT CMAKE_BUILD_TYPE STREQUAL "Release") )
     enable_testing()
-
     # Google Tests template
     FetchContent_Declare(
         googletest
@@ -65,10 +64,15 @@ if( (${PROJECT_NAME}_build_tests) AND (NOT CMAKE_BUILD_TYPE STREQUAL "Release") 
     file(GLOB_RECURSE TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp")
     if(TEST_FILES)
         add_executable(${TARGET_NAME}_tests ${TEST_FILES})
+
+        target_compile_definitions(${TARGET_NAME}_tests PUBLIC IMGEXC_TEST)# Define test
+
         target_include_directories(${TARGET_NAME}_tests PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
         target_link_libraries(${TARGET_NAME}_tests PRIVATE gtest_main)
 
         if(CORE_SRC_FILES)
+            target_compile_definitions(${PROJECT_NAME}_core PUBLIC IMGEXC_TEST) # Define test
+
             target_link_libraries(${TARGET_NAME}_tests PRIVATE ${PROJECT_NAME}_core)
         endif()
 
