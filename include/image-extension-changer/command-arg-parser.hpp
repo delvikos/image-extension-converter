@@ -28,12 +28,12 @@ namespace imgexc
 		class ArgWrapper final
 		{
 		public:
-			ArgWrapper& Label(std::string label)&;
-			ArgWrapper& Keys(std::initializer_list<std::string> key_list)&;
-			ArgWrapper& RequiredArg(bool required)&;
-			ArgWrapper& RequiedParam(bool required)&;
-			ArgWrapper& Description(std::string description)&;
-			void EndArg()&;
+			ArgWrapper& Label(std::string label);
+			ArgWrapper& Keys(std::initializer_list<std::string> key_list);
+			ArgWrapper& RequiredArg(bool required);
+			ArgWrapper& RequiedParam(bool required);
+			ArgWrapper& Description(std::string description);
+			CommandArgParser& EndArg();
 		private:
 			ArgTemplate template_;
 			CommandArgParser& parent_parser_;
@@ -47,18 +47,12 @@ namespace imgexc
 
 		bool Tokenize(std::string_view raw_string, std::list<std::string>& tokens)&;
 	private:
-		std::unique_ptr<ArgWrapper> arg_template_;
-
 		std::list<ArgTemplate> arg_signatures_;
-		std::unordered_map<std::string_view,ArgContainer> arg_parsed_;
-
-		bool correct_parsed_ = false;
-		std::string error_message_;
 	public:
 		/*
 		*	Begins arg settings;
 		*/
-		ArgWrapper& BeginArg() &;
+		ArgWrapper BeginArg() &;
 		/*
 		*	Processes string. Returns 0 if input is correct.
 		*/
@@ -73,9 +67,8 @@ namespace imgexc
 		std::string GetError();
 
 		std::optional<std::reference_wrapper<const CommandArgParser::ArgContainer>> GetParams(std::string arg_label)&;
-		// help
-		// error
-		//mutex
+
+		//mutex ArgWrapper::EndArg()
 
 #ifdef IMGEXC_TEST
 		friend class test_CommandArgParser;

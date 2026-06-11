@@ -2,7 +2,7 @@
 
 namespace imgexc
 {
-	CommandArgParser::ArgWrapper& imgexc::CommandArgParser::ArgWrapper::Label(std::string label)& {
+	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::Label(std::string label) {
 
 		// Check other arg labels
 		assert(std::find_if(parent_parser_.arg_signatures_.begin(), parent_parser_.arg_signatures_.end(),
@@ -16,7 +16,7 @@ namespace imgexc
 		return *this;
 	}
 
-	CommandArgParser::ArgWrapper& imgexc::CommandArgParser::ArgWrapper::Keys(std::initializer_list<std::string> key_list)&
+	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::Keys(std::initializer_list<std::string> key_list)
 	{
 		// Check if key_list is empty
 		assert(static_cast<bool>(key_list.size()) && "imgexc::CommandArgParser::ArgWrapper::Keys() No keys!");
@@ -69,38 +69,36 @@ namespace imgexc
 		return *this;
 	}
 
-	CommandArgParser::ArgWrapper& imgexc::CommandArgParser::ArgWrapper::RequiredArg(bool required)&
+	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::RequiredArg(bool required)
 	{
 		template_.is_arg_required_ = required;
 		return *this;
 	}
 
-	CommandArgParser::ArgWrapper& imgexc::CommandArgParser::ArgWrapper::RequiedParam(bool required)&
+	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::RequiedParam(bool required)
 	{
 		template_.is_param_required_ = required;
 		return *this;
 	}
 
-	CommandArgParser::ArgWrapper& imgexc::CommandArgParser::ArgWrapper::Description(std::string description)&
+	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::Description(std::string description)
 	{
 		template_.description_ = std::move(description);
 		return *this;
 	}
 
-	void CommandArgParser::ArgWrapper::EndArg()&
+	CommandArgParser& CommandArgParser::ArgWrapper::EndArg()
 	{
 		parent_parser_.arg_signatures_.push_back(std::move(template_));
-		parent_parser_.arg_template_.reset(nullptr);
 	}
 
 	CommandArgParser::ArgWrapper::ArgWrapper(CommandArgParser& parser) : parent_parser_{ parser }
 	{
 	}
 
-	CommandArgParser::ArgWrapper& CommandArgParser::BeginArg() &
+	CommandArgParser::ArgWrapper CommandArgParser::BeginArg() &
 	{
-		arg_template_.reset(new ArgWrapper(*this));
-		return (*arg_template_);
+		return ArgWrapper(*this);
 	}
 
 	bool CommandArgParser::ProcessArgs(std::string input)&
