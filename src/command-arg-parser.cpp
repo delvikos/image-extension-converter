@@ -388,7 +388,7 @@ namespace imgexc
 			for (auto it{ processed_args.begin() }, it_end{ processed_args.end() }; it != it_end; ++it)
 			{
 				// If arg has unwanted param
-				if ((*(*it)).has_param_ && parsed.args_.operator[](i).size() > 1)
+				if (!(*(*it)).has_param_ && parsed.args_.operator[](i).size() > 1)
 				{
 					parsed.status_code_ = 6;
 					parsed.status_message_ = *(++parsed.args_.operator[](i).begin());
@@ -434,28 +434,37 @@ namespace imgexc
 		return true;
 	}
 
-	std::optional<std::list<std::string>> CommandArgParser::Parsed::Arg(const std::string& label)
+	bool CommandArgParser::Parsed::HasArg(const std::string& label) const
+	{
+		return (std::find_if(args_.begin(), args_.end(),
+			[&](const auto& a)->bool
+			{
+				return a.front() == label;
+			}) != args_.end());
+	}
+	
+	std::optional<std::list<std::string>> CommandArgParser::Parsed::Arg(const std::string& label) const
 	{
 		auto arg{ std::find_if(args_.begin(), args_.end(),
 			[&](const auto& a)->bool
 			{
 				return a.front() == label;
 			}) };
-
-		return std::optional<std::list<std::string>>();
+		if (arg != args_.end()) return std::list<std::string>((++arg->begin()), arg->end()); // cut first. there is arg label.
+		else return std::nullopt;
 	}
 
-	bool CommandArgParser::Parsed::IsCorrect()
+	bool CommandArgParser::Parsed::IsCorrect() const
 	{
 		return status_code_ == 0;
 	}
 
-	int CommandArgParser::Parsed::StatusCode()
+	int CommandArgParser::Parsed::StatusCode() const
 	{
 		return status_code_;
 	}
 
-	std::string CommandArgParser::Parsed::StatusMessage()
+	std::string CommandArgParser::Parsed::StatusMessage() const
 	{
 		return status_message_;
 	}

@@ -44,9 +44,9 @@ namespace imgexc
 		class Parsed
 		{
 		public:
-			bool HasArg(const std::string& label);
-			std::optional<std::list<std::string>> Arg(const std::string& label);
-			bool IsCorrect();
+			bool HasArg(const std::string& label) const;
+			std::optional<std::list<std::string>> Arg(const std::string& label) const;
+			bool IsCorrect() const;
 			/*
 			*	Status codes:
 			*	0 - parse succesfully complete;
@@ -60,8 +60,8 @@ namespace imgexc
 			*	8 - err: key duplication;
 			*	9 - err: missing required key;
 			*/
-			int StatusCode();
-			std::string StatusMessage();
+			int StatusCode() const;
+			std::string StatusMessage() const;
 		protected:
 			int status_code_ = 0;
 			std::string status_message_;
