@@ -7,7 +7,7 @@ namespace imgexc
 	{
 	public:
 		imgexc::CommandArgParser parser;
-		std::list<CommandArgParser::ArgTemplate>& GetArgs()
+		std::vector<CommandArgParser::ArgTemplate>& GetArgs()
 		{
 			return parser.arg_signatures_;
 		}

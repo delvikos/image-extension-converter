@@ -41,32 +41,38 @@ namespace imgexc
 			ArgWrapper(CommandArgParser& parser);
 			friend class CommandArgParser;
 		};
-		
-		/*
-		*	Status codes:
-		*	0 - parse succesfully complete;
-		*	1 - err: no space after quote;
-		*	2 - err: expected closing quote;
-		*	3 - err: unkown key;
-		*/
 		class Parsed
 		{
 		public:
-			std::optional<std::vector<std::string>> Arg(const std::string& label);
+			bool HasArg(const std::string& label);
+			std::optional<std::list<std::string>> Arg(const std::string& label);
 			bool IsCorrect();
-			int GetErrorCode();
-			std::string GetErrorMessage();
+			/*
+			*	Status codes:
+			*	0 - parse succesfully complete;
+			*	1 - err: no space after quote;
+			*	2 - err: expected closing quote;
+			*	3 - err: unkown key;
+			*	4 - err: missing required param;
+			*	5 - err: key has not params;
+			*	6 - err: unexpected param;
+			*	7 - err: some of keys can accept this param;
+			*	8 - err: key duplication;
+			*	9 - err: missing required key;
+			*/
+			int StatusCode();
+			std::string StatusMessage();
 		protected:
 			int status_code_ = 0;
 			std::string status_message_;
-			std::vector<std::vector<std::string>> args_;
+			std::vector<std::list<std::string>> args_;
 
 			friend CommandArgParser;
 		};
 	private:
 		bool Tokenize(std::string_view raw, std::list<std::string>& tokens_out, Parsed& parsed);
 		bool ParseImpl(const std::list<std::string>& tokens_in, Parsed& parsed);
-	
+
 		std::vector<ArgTemplate> arg_signatures_;
 	public:
 		/*
@@ -81,7 +87,7 @@ namespace imgexc
 		*	Processes char* array. Returns 0 if input is correct.
 		*/
 		Parsed Parse(int argc, char** argv)&;
-		
+
 		std::string GetArgsDescription()&;
 
 		//mutex ArgWrapper::EndArg()

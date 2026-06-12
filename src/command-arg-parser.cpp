@@ -75,10 +75,10 @@ namespace imgexc
 		return *this;
 	}
 
-	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::HasParam(bool has_param, bool required = false)
+	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::HasParam(bool has_param, bool required)
 	{
 		template_.has_param_ = has_param;
-		template_.is_param_required_ = required;
+		template_.is_param_required_ = (has_param && required);
 		return *this;
 	}
 
@@ -225,7 +225,7 @@ namespace imgexc
 		if (quote_was_opened)
 		{
 			parsed.status_code_ = 2;
-			if(tokens_out.empty())
+			if (tokens_out.empty())
 				parsed.status_message_ = tokens.back();
 			else
 				parsed.status_message_ = tokens_out.back();
@@ -265,61 +265,199 @@ namespace imgexc
 	}
 #endif
 
-	//////////////////////
 	bool CommandArgParser::ParseImpl(const std::list<std::string>& tokens_in, Parsed& parsed)
 	{
-		bool processing_arg{ false };
-
-		for (auto it{ tokens_in.begin() }, it_end{ tokens_in.end() }; it != it_end; ++it)
+		std::list<std::vector<ArgTemplate>::iterator> processed_args;
 		{
-			std::string_view token{ *it };
-			if (processing_arg) // process another arg params
+			bool is_multiple{ false };
+
+			auto outer_index{ tokens_in.begin() }, outer_index_end{ tokens_in.end() };
+			int inner_index{ 0 };
+
+			std::vector<std::list<std::string>>::reverse_iterator last_arg_with_param_container{ parsed.args_.rend() };
+
+			while (outer_index != outer_index_end)
 			{
+				std::string_view current_token{ *outer_index };
 
-			}
-			else if(token.starts_with('-')) // process arg
-			{
-				bool long_key{ token.starts_with("--") };
-				bool multiple_short_key{ false };
-				if(long_key) token.remove_prefix(2);
-				else token.remove_prefix(1);
+				// Check key / param token is
+				bool is_key{ current_token.starts_with("-") && !current_token.contains(" ") };
+				//
 
-				std::vector<ArgTemplate>::iterator arg;
-
-				if (long_key) // find arg with long key
+				if (is_key)
 				{
-					arg = std::find_if(arg_signatures_.begin(), arg_signatures_.end(),
-						[&](const auto& a)->bool {
-							if (a.has_short_key_ && (a.keys_.size() == 1)) return false;
+					std::vector<ArgTemplate>::iterator arg_current{ arg_signatures_.end() };
+					std::string_view key_current;
 
-							if(a.has_short_key_) return (std::find(++a.keys_.begin(), a.keys_.end(), std::string(token)) != a.keys_.end());
-							else return (std::find(a.keys_.begin(), a.keys_.end(), std::string(token)) != a.keys_.end());
-						});
+					if (current_token.starts_with("--"))	// long key
+					{
+						key_current = current_token.substr(2);
+						is_multiple = false;
+
+						if (key_current.empty()) arg_current = arg_signatures_.end();
+						else
+							arg_current = std::find_if(arg_signatures_.begin(), arg_signatures_.end(),
+								[&](const auto& a)->bool {
+									if (a.has_short_key_ && (a.keys_.size() == 1)) return false;
+
+									if (a.has_short_key_) return (std::find(++a.keys_.begin(), a.keys_.end(), std::string(key_current)) != a.keys_.end());
+									else return (std::find(a.keys_.begin(), a.keys_.end(), std::string(key_current)) != a.keys_.end());
+								});
+					}
+					else									// short key / keys
+					{
+						key_current = current_token.substr(1 + inner_index, 1);
+						is_multiple = (current_token.size() > 2);
+
+						if (key_current.empty()) arg_current = arg_signatures_.end();
+						else
+							arg_current = std::find_if(arg_signatures_.begin(), arg_signatures_.end(),
+								[&](const auto& a)->bool {
+									if (!a.has_short_key_) return false;
+									else return (a.keys_.front().contains(key_current));
+								});
+					}
+
+					// process err: unkown key
+					if (arg_current == arg_signatures_.end())
+					{
+						parsed.status_code_ = 3;
+						parsed.status_message_ = std::string(key_current);
+						parsed.args_.clear();
+						return false;
+					}
+					//
+
+					// process err: same arg key duplication
+					if (std::find_if(parsed.args_.begin(), parsed.args_.end(), [&](const auto& a)->bool{return a.front() == arg_current->label_;}) != parsed.args_.end())
+					{
+						parsed.status_code_ = 8;
+						parsed.status_message_ = std::string(current_token);
+						parsed.args_.clear();
+						return false;
+					}
+					//
+
+					// Add arg
+					parsed.args_.push_back({ arg_current->label_ });
+					last_arg_with_param_container = parsed.args_.rend();
+					processed_args.push_back(arg_current);
+					//
+
+					// process err: other key in multiple key can accept param
+					if (arg_current->has_param_ && is_multiple && last_arg_with_param_container != parsed.args_.rbegin())
+					{
+						parsed.status_code_ = 7;
+						parsed.status_message_ = std::string(current_token);
+						parsed.args_.clear();
+						return false;
+					}
+					else if (arg_current->has_param_)
+					{
+						last_arg_with_param_container = parsed.args_.rbegin();
+					}
+					//
 				}
-				else // find arg with short key
+				else
 				{
-					/// process multiple
-
-					arg = std::find_if(arg_signatures_.begin(), arg_signatures_.end(),
-						[&](const auto& a)->bool {
-							if (!a.has_short_key_) return false;
-							else return (a.keys_.front().contains("f")); ///
-						});
+					if (last_arg_with_param_container != parsed.args_.rend())
+					{
+						last_arg_with_param_container->push_back(std::string(current_token));
+					}
+					else
+					{
+						parsed.status_code_ = 6;
+						parsed.status_message_ = std::string(current_token);
+						parsed.args_.clear();
+						return false;
+					}
 				}
 
-				if (arg == arg_signatures_.end()) // err unknown key
+				if (is_multiple) ++inner_index;
+				else
 				{
-					parsed.status_code_ = 3;
-					parsed.status_message_ = token.data();
+					inner_index = 0;
+					++outer_index;
 				}
-
 			}
 		}
 
-		return false;
+		{
+			// Check arg params
+			int i{ 0 };
+			for (auto it{ processed_args.begin() }, it_end{ processed_args.end() }; it != it_end; ++it)
+			{
+				// If arg has unwanted param
+				if ((*(*it)).has_param_ && parsed.args_.operator[](i).size() > 1)
+				{
+					parsed.status_code_ = 6;
+					parsed.status_message_ = *(++parsed.args_.operator[](i).begin());
+					parsed.args_.clear();
+					return false;
+				}
+				//
+
+				// If arg has not required param
+				if ((*(*it)).is_param_required_ && parsed.args_.operator[](i).size() == 1)
+				{
+					parsed.status_code_ = 4;
+					parsed.status_message_ = *(parsed.args_.operator[](i).begin());
+					parsed.args_.clear();
+					return false;
+				}
+				//
+				++i;
+			}
+			//
+
+			// Check for required keys
+			for (auto it{ arg_signatures_.begin() }, it_end{ arg_signatures_.end() }; it != it_end; ++it)
+			{
+				if (it->is_arg_required_ && std::find_if(processed_args.begin(), processed_args.end(),
+					[&](const auto& a)->bool
+					{
+						return a->label_ == it->label_;
+					})
+					== processed_args.end())
+				{
+					parsed.status_code_ = 4;
+					parsed.status_message_ = it->label_;
+					parsed.args_.clear();
+					return false;
+				}
+
+			}
+			// 
+		}
+		parsed.args_.shrink_to_fit();
+		parsed.status_message_ = "ok!";
+		return true;
 	}
-	/////////////////
 
+	std::optional<std::list<std::string>> CommandArgParser::Parsed::Arg(const std::string& label)
+	{
+		auto arg{ std::find_if(args_.begin(), args_.end(),
+			[&](const auto& a)->bool
+			{
+				return a.front() == label;
+			}) };
 
+		return std::optional<std::list<std::string>>();
+	}
+
+	bool CommandArgParser::Parsed::IsCorrect()
+	{
+		return status_code_ == 0;
+	}
+
+	int CommandArgParser::Parsed::StatusCode()
+	{
+		return status_code_;
+	}
+
+	std::string CommandArgParser::Parsed::StatusMessage()
+	{
+		return status_message_;
+	}
 
 }
