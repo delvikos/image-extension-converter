@@ -1,11 +1,10 @@
 #include <string>
 #include <list>
-#include <unordered_map>
+#include <vector>
 #include <initializer_list>
 #include <memory>
 #include <cassert>
 #include <optional>
-#include <functional>
 #include <format>
 
 namespace imgexc
@@ -13,15 +12,16 @@ namespace imgexc
 	/*
 	*	Class parses args input from console.
 	*/
-	class CommandArgParser final
+	class CommandArgParser
 	{
 	private:
-		struct ArgTemplate final
+		struct ArgTemplate
 		{
 			std::string label_;
 			std::list<std::string> keys_;
-			bool has_short_key = false;
+			bool has_short_key_ = false;
 			bool is_arg_required_ = false;
+			bool has_param_ = false;
 			bool is_param_required_ = false;
 			std::string description_;
 		};
@@ -31,7 +31,7 @@ namespace imgexc
 			ArgWrapper& Label(std::string label);
 			ArgWrapper& Keys(std::initializer_list<std::string> key_list);
 			ArgWrapper& RequiredArg(bool required);
-			ArgWrapper& RequiedParam(bool required);
+			ArgWrapper& HasParam(bool has_param, bool required = false);
 			ArgWrapper& Description(std::string description);
 			CommandArgParser& EndArg();
 		private:
@@ -41,32 +41,48 @@ namespace imgexc
 			ArgWrapper(CommandArgParser& parser);
 			friend class CommandArgParser;
 		};
-		using ArgContainer = std::list<std::string>;
-	private:
-		bool ProcessArgs_impl(std::list<std::string>&& lexems);
+		
+		/*
+		*	Status codes:
+		*	0 - parse succesfully complete;
+		*	1 - err: no space after quote;
+		*	2 - err: expected closing quote;
+		*	3 - err: unkown key;
+		*/
+		class Parsed
+		{
+		public:
+			std::optional<std::vector<std::string>> Arg(const std::string& label);
+			bool IsCorrect();
+			int GetErrorCode();
+			std::string GetErrorMessage();
+		protected:
+			int status_code_ = 0;
+			std::string status_message_;
+			std::vector<std::vector<std::string>> args_;
 
-		bool Tokenize(std::string_view raw_string, std::list<std::string>& tokens)&;
+			friend CommandArgParser;
+		};
 	private:
-		std::list<ArgTemplate> arg_signatures_;
+		bool Tokenize(std::string_view raw, std::list<std::string>& tokens_out, Parsed& parsed);
+		bool ParseImpl(const std::list<std::string>& tokens_in, Parsed& parsed);
+	
+		std::vector<ArgTemplate> arg_signatures_;
 	public:
 		/*
 		*	Begins arg settings;
 		*/
-		ArgWrapper BeginArg() &;
+		ArgWrapper BeginArg()&;
 		/*
 		*	Processes string. Returns 0 if input is correct.
 		*/
-		bool ProcessArgs(std::string input) &;
+		Parsed Parse(std::string input)&;
 		/*
 		*	Processes char* array. Returns 0 if input is correct.
 		*/
-		bool ProcessArgs(int argc, char** argv) &;
-
-		std::string GetDescription() &;
-
-		std::string GetError();
-
-		std::optional<std::reference_wrapper<const CommandArgParser::ArgContainer>> GetParams(std::string arg_label)&;
+		Parsed Parse(int argc, char** argv)&;
+		
+		std::string GetArgsDescription()&;
 
 		//mutex ArgWrapper::EndArg()
 
