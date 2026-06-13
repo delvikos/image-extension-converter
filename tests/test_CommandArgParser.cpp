@@ -70,6 +70,21 @@ namespace imgexc
 				.Keys({ "h", "help" })
 				.Description("Help information")
 				.EndArg();
+
+				BeginArg()
+				.Label("test")
+				.Keys({ "t" })
+				.ParamRequired()
+				.ParamAmount(2)
+				.Description("Test")
+				.EndArg();
+
+				BeginArg()
+					.Label("test2")
+					.Keys({ "y" })
+					.ParamAmount(2)
+					.Description("Test")
+					.EndArg();
 		}
 	};
 
@@ -408,6 +423,18 @@ namespace imgexc
 		auto r =  Parse("-i img.png -x");
 		EXPECT_FALSE(r.IsCorrect());
 		EXPECT_NE(r.StatusCode(), 0);
+
+		auto r99 = Parse("-t test test test");
+		EXPECT_FALSE(r99.IsCorrect());
+
+		auto r999 = Parse("-t test");
+		EXPECT_FALSE(r999.IsCorrect());
+
+		auto r88 = Parse("-y test test test");
+		EXPECT_FALSE(r88.IsCorrect());
+
+		auto r888 = Parse("-y test");
+		EXPECT_FALSE(r888.IsCorrect());
 	}
 
 #pragma endregion
