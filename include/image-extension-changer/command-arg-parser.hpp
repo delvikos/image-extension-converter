@@ -27,7 +27,7 @@ namespace imgexc
 			/// <summary>Indicates whether the argument includes a short single-character key.</summary>
 			bool has_short_key_ = false;
 			/// <summary>The number of expected parameters. A value of -1 indicates an unconstrained list.</summary>
-			int param_amount_ = 0;
+			int param_amount_ = -2;
 			/// <summary>Specifies whether the parameters for this argument are strictly required.</summary>
 			bool is_param_required_ = false;
 			/// <summary>A descriptive help text explaining the purpose of the argument.</summary>

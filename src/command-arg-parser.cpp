@@ -91,20 +91,22 @@ namespace imgexc
 
 	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::ParamRequired()
 	{
+		assert(template_.param_amount_ != 0 && "ParamRequired() called at arg with no params!");
 		assert(!called_ParamRequired_ParamOptional_ && "ParamRequired() and ParamOptional() called at same arg!");
 		called_ParamRequired_ParamOptional_ = true;
 
-		template_.param_amount_ = -1;
+		if (template_.param_amount_ == -2) template_.param_amount_ = -1;
 		template_.is_param_required_ = true;
 		return *this;
 	}
 
 	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::ParamOptional()
 	{
+		assert(template_.param_amount_ != 0 && "ParamOptional() called at arg with no params!");
 		assert(!called_ParamRequired_ParamOptional_ && "ParamRequired() and ParamOptional() called at same arg!");
 		called_ParamRequired_ParamOptional_ = true;
 
-		template_.param_amount_ = -1;
+		if (template_.param_amount_ == -2) template_.param_amount_ = -1;
 		template_.is_param_required_ = false;
 		return *this;
 	}
@@ -112,6 +114,7 @@ namespace imgexc
 	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::ParamNotExist()
 	{
 		assert(!called_ParamNotExist_ParamAmount_ && "ParamNotExist() and ParamAmount(int) called at same arg!");
+		assert(!called_ParamRequired_ParamOptional_ && "ParamRequired() or ParamOptional() called at arg with no params!");
 		called_ParamNotExist_ParamAmount_ = true;
 
 		template_.param_amount_ = 0;
@@ -121,7 +124,10 @@ namespace imgexc
 
 	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::ParamAmount(int amount)
 	{
+		if (amount < -1) amount = 0;
+
 		assert(!called_ParamNotExist_ParamAmount_ && "ParamNotExist() and ParamAmount(int) called at same arg!");
+		assert(!(called_ParamRequired_ParamOptional_ && amount == 0) && "ParamRequired() or ParamOptional() called at arg with no params!");
 		called_ParamNotExist_ParamAmount_ = true;
 
 		template_.param_amount_ = amount;
@@ -137,7 +143,7 @@ namespace imgexc
 	CommandArgParser& CommandArgParser::ArgWrapper::EndArg()
 	{
 		assert(!template_.label_.empty() && "Arg has no label!");
-
+		if (template_.param_amount_ == -2) template_.param_amount_ = 0;
 		parent_parser_.arg_signatures_.push_back(std::move(template_));
 
 		parent_parser_.arg_signatures_.shrink_to_fit();
@@ -198,7 +204,8 @@ namespace imgexc
 
 		if (argv != nullptr)
 		{
-			for (int i{ 0 }; i < argc; ++i)
+			// Skip first - it command name
+			for (int i{ 1 }; i < argc; ++i)
 			{
 				if (argv[i] == nullptr) continue;
 
@@ -209,7 +216,7 @@ namespace imgexc
 			}
 		}
 
-		return Parse(input_string);
+		return Parse(std::move(input_string));
 	}
 
 	CommandArgParser::Parsed CommandArgParser::Parse(std::string input)&
@@ -355,13 +362,26 @@ namespace imgexc
 
 	bool CommandArgParser::ParseImpl(const std::list<std::string>& tokens_in, Parsed& parsed)
 	{
-		std::list<std::vector<ArgTemplate>::iterator> processed_args;
+		std::vector<std::pair<std::string,std::vector<ArgTemplate>::iterator>> processed_args;
 		{
 			bool is_multiple{ false };
 			bool is_miltiple_first_key{ false };
 
 			auto outer_index{ tokens_in.begin() }, outer_index_end{ tokens_in.end() };
 			int inner_index{ 0 };
+
+			// Add zero-key arg (if we have it) if we get first params or nothing
+			if (tokens_in.empty() || tokens_in.front().front() != '-')
+			{
+				auto arg_zero = std::find_if(arg_signatures_.begin(), arg_signatures_.end(),[&](const auto& a)->bool{return a.keys_.empty();});
+
+				if (arg_zero != arg_signatures_.end())
+				{
+					parsed.args_.push_back({ arg_zero->label_ });
+					processed_args.push_back(std::make_pair(arg_zero->label_, arg_zero));
+				}
+			}
+			//
 
 			while (outer_index != outer_index_end)
 			{
@@ -429,7 +449,7 @@ namespace imgexc
 					//// Add arg
 					parsed.args_.push_back({ arg_current->label_ });
 					// process err: other key in multiple key can accept param
-					if (is_multiple && !is_miltiple_first_key && static_cast<bool>(arg_current->param_amount_) && static_cast<bool>(processed_args.back()->param_amount_))
+					if (is_multiple && !is_miltiple_first_key && static_cast<bool>(arg_current->param_amount_) && static_cast<bool>(processed_args.back().second->param_amount_))
 					{
 						parsed.status_code_ = 7;
 						parsed.status_message_ = std::string(current_token);
@@ -437,28 +457,11 @@ namespace imgexc
 						return false;
 					}
 					//
-					processed_args.push_back(arg_current);
+					processed_args.push_back(std::make_pair(std::string(key_current), arg_current));
 					////
 				}
 				else
 				{
-					// Process zero key arg
-					if (outer_index == tokens_in.begin())
-					{
-						auto arg_current = std::find_if(arg_signatures_.begin(), arg_signatures_.end(),
-							[&](const auto& a)->bool
-							{
-								return a.keys_.empty();
-							});
-
-						if (arg_current != arg_signatures_.end())
-						{
-							parsed.args_.push_back({ arg_current->label_ });
-							processed_args.push_back(arg_current);
-						}
-					}
-					//
-
 					if (!parsed.args_.empty())
 					{
 						parsed.args_.back().push_back(std::string(current_token));
@@ -496,19 +499,24 @@ namespace imgexc
 
 			while (it_processed != it_processed_end || it_parsed != it_parsed_end)
 			{
-				auto signature{ (*(*it_processed)) };
+				auto signature{ (*(it_processed->second)) };
 				int amount_need{ signature.param_amount_ };
 				int amount_got(	it_parsed->size() - 1);
 
-				if (!(amount_got == 0 && !signature.is_param_required_))
+				// skip if we get 0 params and params are optional, else check param amount
+				if (amount_got == 0 && !signature.is_param_required_)
 				{
-					// Else check param amount
-
+					++it_processed;
+					++it_parsed;
+					continue;
+				}
+				else
+				{
 					// Got < then need
 					if ((amount_got == 0) || (amount_got < amount_need))
 					{
 						parsed.status_code_ = 4;
-						parsed.status_message_ = it_parsed->front();
+						parsed.status_message_ = it_processed->first;
 						parsed.args_.clear();
 						return false;
 					}
@@ -550,7 +558,7 @@ namespace imgexc
 			{
 				return a.front() == label;
 			}) };
-		if (arg != args_.end()) return std::list<std::string>((++arg->begin()), arg->end()); // cut first. there is arg label.
+		if (arg != args_.end() && arg->size() != 1)return std::list<std::string>((++arg->begin()), arg->end());
 		else return std::nullopt;
 	}
 
