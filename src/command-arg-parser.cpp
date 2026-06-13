@@ -19,7 +19,22 @@ namespace imgexc
 	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::Keys(std::initializer_list<std::string> key_list)
 	{
 		// Check if key_list is empty
-		assert(static_cast<bool>(key_list.size()) && "imgexc::CommandArgParser::ArgWrapper::Keys() No keys!");
+		// We can accept arg with empty keys for cases: copy "input" "output" - first zero key arg
+		//assert(static_cast<bool>(key_list.size()) && "imgexc::CommandArgParser::ArgWrapper::Keys() No keys!");
+
+		// Check other zero key arg. There must be only one.
+		if (key_list.empty())
+		{
+			// Check other args' long keys
+			assert(std::find_if(parent_parser_.arg_signatures_.begin(), parent_parser_.arg_signatures_.end(),
+				[&](const auto& a) -> bool
+				{
+					return a.keys_.empty();
+				})
+				== parent_parser_.arg_signatures_.end()
+				&& "imgexc::CommandArgParser::ArgWrapper::Keys(): Arg with no keys already exists!");
+		}
+		//
 
 		for (const auto& it : key_list)
 		{
@@ -43,7 +58,7 @@ namespace imgexc
 						return a.keys_.front().contains(it);
 					})
 					== parent_parser_.arg_signatures_.end()
-					&& "imgexc::CommandArgParser::ArgWrapper::Label(): Arg with this key already exists!");
+					&& "imgexc::CommandArgParser::ArgWrapper::Keys(): Arg with this key already exists!");
 
 				template_.keys_.front() += it;
 			}
@@ -60,7 +75,7 @@ namespace imgexc
 						return (std::find(a.keys_.begin(), a.keys_.end(), it) != a.keys_.end());
 					})
 					== parent_parser_.arg_signatures_.end()
-					&& "imgexc::CommandArgParser::ArgWrapper::Label(): Arg with this key already exists!");
+					&& "imgexc::CommandArgParser::ArgWrapper::Keys(): Arg with this key already exists!");
 
 				template_.keys_.push_back(it);
 			}
@@ -69,16 +84,47 @@ namespace imgexc
 		return *this;
 	}
 
-	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::RequiredArg(bool required)
+	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::Keys()
 	{
-		template_.is_arg_required_ = required;
+		return Keys({});
+	}
+
+	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::ParamRequired()
+	{
+		assert(!called_ParamRequired_ParamOptional_ && "ParamRequired() and ParamOptional() called at same arg!");
+		called_ParamRequired_ParamOptional_ = true;
+
+		template_.param_amount_ = -1;
+		template_.is_param_required_ = true;
 		return *this;
 	}
 
-	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::HasParam(bool has_param, bool required)
+	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::ParamOptional()
 	{
-		template_.has_param_ = has_param;
-		template_.is_param_required_ = (has_param && required);
+		assert(!called_ParamRequired_ParamOptional_ && "ParamRequired() and ParamOptional() called at same arg!");
+		called_ParamRequired_ParamOptional_ = true;
+
+		template_.param_amount_ = -1;
+		template_.is_param_required_ = false;
+		return *this;
+	}
+
+	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::ParamNotExist()
+	{
+		assert(!called_ParamNotExist_ParamAmount_ && "ParamNotExist() and ParamAmount(int) called at same arg!");
+		called_ParamNotExist_ParamAmount_ = true;
+
+		template_.param_amount_ = 0;
+		template_.is_param_required_ = false;
+		return *this;
+	}
+
+	CommandArgParser::ArgWrapper& CommandArgParser::ArgWrapper::ParamAmount(int amount)
+	{
+		assert(!called_ParamNotExist_ParamAmount_ && "ParamNotExist() and ParamAmount(int) called at same arg!");
+		called_ParamNotExist_ParamAmount_ = true;
+
+		template_.param_amount_ = amount;
 		return *this;
 	}
 
@@ -90,8 +136,50 @@ namespace imgexc
 
 	CommandArgParser& CommandArgParser::ArgWrapper::EndArg()
 	{
+		assert(!template_.label_.empty() && "Arg has no label!");
+
 		parent_parser_.arg_signatures_.push_back(std::move(template_));
+
 		parent_parser_.arg_signatures_.shrink_to_fit();
+
+		std::string description;
+
+		for (auto& it : parent_parser_.arg_signatures_)
+		{
+			// Key process
+			if (it.keys_.empty()) continue;
+
+			bool first_key{ true };
+			for (auto s{ it.keys_.begin() }, s_end{ it.keys_.end() }; s != s_end; ++s)
+			{
+				if (s == it.keys_.begin() && it.has_short_key_)
+				{
+					auto size{ it.keys_.front().size() };
+					for (int i{ 0 }; i < size; ++i)
+					{
+						if (!first_key) description.append(", ");
+						description.append(std::format("-{}", it.keys_.front()[i]));
+
+						first_key = false;
+					}
+				}
+				else
+				{
+					if (!first_key) description.append(", ");
+					description.append(std::format("--{}", *s));
+
+					first_key = false;
+				}
+			}
+
+			// Arg description
+			if(!it.description_.empty()) description.append(std::format(":\n   {}\n", it.description_));
+			else description.append("\n");
+			//
+		}
+
+		parent_parser_.description_ = std::move(description);
+
 		return parent_parser_;
 	}
 
@@ -270,11 +358,10 @@ namespace imgexc
 		std::list<std::vector<ArgTemplate>::iterator> processed_args;
 		{
 			bool is_multiple{ false };
+			bool is_miltiple_first_key{ false };
 
 			auto outer_index{ tokens_in.begin() }, outer_index_end{ tokens_in.end() };
 			int inner_index{ 0 };
-
-			std::vector<std::list<std::string>>::reverse_iterator last_arg_with_param_container{ parsed.args_.rend() };
 
 			while (outer_index != outer_index_end)
 			{
@@ -308,6 +395,7 @@ namespace imgexc
 					{
 						key_current = current_token.substr(1 + inner_index, 1);
 						is_multiple = (current_token.size() > 2);
+						is_miltiple_first_key = { is_multiple && inner_index == 0 };
 
 						if (key_current.empty()) arg_current = arg_signatures_.end();
 						else
@@ -329,7 +417,7 @@ namespace imgexc
 					//
 
 					// process err: same arg key duplication
-					if (std::find_if(parsed.args_.begin(), parsed.args_.end(), [&](const auto& a)->bool{return a.front() == arg_current->label_;}) != parsed.args_.end())
+					if (std::find_if(parsed.args_.begin(), parsed.args_.end(), [&](const auto& a)->bool {return a.front() == arg_current->label_;}) != parsed.args_.end())
 					{
 						parsed.status_code_ = 8;
 						parsed.status_message_ = std::string(current_token);
@@ -338,31 +426,42 @@ namespace imgexc
 					}
 					//
 
-					// Add arg
+					//// Add arg
 					parsed.args_.push_back({ arg_current->label_ });
-					last_arg_with_param_container = parsed.args_.rend();
-					processed_args.push_back(arg_current);
-					//
-
 					// process err: other key in multiple key can accept param
-					if (arg_current->has_param_ && is_multiple && last_arg_with_param_container != parsed.args_.rbegin())
+					if (is_multiple && !is_miltiple_first_key && static_cast<bool>(arg_current->param_amount_) && static_cast<bool>(processed_args.back()->param_amount_))
 					{
 						parsed.status_code_ = 7;
 						parsed.status_message_ = std::string(current_token);
 						parsed.args_.clear();
 						return false;
 					}
-					else if (arg_current->has_param_)
-					{
-						last_arg_with_param_container = parsed.args_.rbegin();
-					}
 					//
+					processed_args.push_back(arg_current);
+					////
 				}
 				else
 				{
-					if (last_arg_with_param_container != parsed.args_.rend())
+					// Process zero key arg
+					if (outer_index == tokens_in.begin())
 					{
-						last_arg_with_param_container->push_back(std::string(current_token));
+						auto arg_current = std::find_if(arg_signatures_.begin(), arg_signatures_.end(),
+							[&](const auto& a)->bool
+							{
+								return a.keys_.empty();
+							});
+
+						if (arg_current != arg_signatures_.end())
+						{
+							parsed.args_.push_back({ arg_current->label_ });
+							processed_args.push_back(arg_current);
+						}
+					}
+					//
+
+					if (!parsed.args_.empty())
+					{
+						parsed.args_.back().push_back(std::string(current_token));
 					}
 					else
 					{
@@ -373,68 +472,69 @@ namespace imgexc
 					}
 				}
 
-				if (is_multiple) ++inner_index;
+				// Next step
+				if (is_multiple && ((inner_index + 2) < current_token.size()))
+				{
+					++inner_index;
+				}
 				else
 				{
 					inner_index = 0;
 					++outer_index;
 				}
+				//
 			}
 		}
-
+		
 		{
 			// Check arg params
-			int i{ 0 };
-			for (auto it{ processed_args.begin() }, it_end{ processed_args.end() }; it != it_end; ++it)
-			{
-				// If arg has unwanted param
-				if (!(*(*it)).has_param_ && parsed.args_.operator[](i).size() > 1)
-				{
-					parsed.status_code_ = 6;
-					parsed.status_message_ = *(++parsed.args_.operator[](i).begin());
-					parsed.args_.clear();
-					return false;
-				}
-				//
 
-				// If arg has not required param
-				if ((*(*it)).is_param_required_ && parsed.args_.operator[](i).size() == 1)
+			auto it_processed{ processed_args.begin() };
+			auto it_processed_end{ processed_args.end() };
+			auto it_parsed{ parsed.args_.begin() };
+			auto it_parsed_end{ parsed.args_.end() };
+
+			while (it_processed != it_processed_end || it_parsed != it_parsed_end)
+			{
+				auto signature{ (*(*it_processed)) };
+				int amount_need{ signature.param_amount_ };
+				int amount_got(	it_parsed->size() - 1);
+
+				if (!(amount_got == 0 && !signature.is_param_required_))
 				{
-					parsed.status_code_ = 4;
-					parsed.status_message_ = *(parsed.args_.operator[](i).begin());
-					parsed.args_.clear();
-					return false;
+					// Else check param amount
+
+					// Got < then need
+					if ((amount_got == 0) || (amount_got < amount_need))
+					{
+						parsed.status_code_ = 4;
+						parsed.status_message_ = it_parsed->front();
+						parsed.args_.clear();
+						return false;
+					}
+					// Got > then need
+					else if ((amount_need != -1) && (amount_got > amount_need))
+					{
+						parsed.status_code_ = 6;
+						parsed.status_message_ = it_parsed->back();
+						parsed.args_.clear();
+						return false;
+					}
+					//
 				}
-				//
-				++i;
+
+				++it_processed;
+				++it_parsed;
 			}
 			//
-
-			// Check for required keys
-			for (auto it{ arg_signatures_.begin() }, it_end{ arg_signatures_.end() }; it != it_end; ++it)
-			{
-				if (it->is_arg_required_ && std::find_if(processed_args.begin(), processed_args.end(),
-					[&](const auto& a)->bool
-					{
-						return a->label_ == it->label_;
-					})
-					== processed_args.end())
-				{
-					parsed.status_code_ = 4;
-					parsed.status_message_ = it->label_;
-					parsed.args_.clear();
-					return false;
-				}
-
-			}
-			// 
 		}
+
 		parsed.args_.shrink_to_fit();
 		parsed.status_message_ = "ok!";
 		return true;
 	}
 
-	bool CommandArgParser::Parsed::HasArg(const std::string& label) const
+	bool CommandArgParser::Parsed::HasArg(const std::string& label)
 	{
 		return (std::find_if(args_.begin(), args_.end(),
 			[&](const auto& a)->bool
@@ -443,7 +543,7 @@ namespace imgexc
 			}) != args_.end());
 	}
 	
-	std::optional<std::list<std::string>> CommandArgParser::Parsed::Arg(const std::string& label) const
+	std::optional<std::list<std::string>> CommandArgParser::Parsed::Arg(const std::string& label)
 	{
 		auto arg{ std::find_if(args_.begin(), args_.end(),
 			[&](const auto& a)->bool
@@ -454,19 +554,35 @@ namespace imgexc
 		else return std::nullopt;
 	}
 
-	bool CommandArgParser::Parsed::IsCorrect() const
+	std::vector<std::string> CommandArgParser::Parsed::GetArgs()
+	{
+		std::vector<std::string> container;
+		container.reserve(args_.size());
+
+		for (auto& it : args_)
+		{
+			container.push_back(it.front());
+		}
+		return container;
+	}
+
+	bool CommandArgParser::Parsed::IsCorrect()
 	{
 		return status_code_ == 0;
 	}
 
-	int CommandArgParser::Parsed::StatusCode() const
+	int CommandArgParser::Parsed::StatusCode()
 	{
 		return status_code_;
 	}
 
-	std::string CommandArgParser::Parsed::StatusMessage() const
+	std::string CommandArgParser::Parsed::StatusMessage()
 	{
 		return status_message_;
 	}
-
+	
+	std::string imgexc::CommandArgParser::GetArgsDescription()&
+	{
+		return description_;
+	}
 }
