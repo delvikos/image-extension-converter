@@ -11,7 +11,7 @@ project (
 option(${PROJECT_NAME}_build_tests "Build project's tests." ON)
 
 # Custom target name can be set here.
-set(TARGET_NAME ${PROJECT_NAME})
+set(TARGET_NAME imgexc)
 ###
 
 set(CMAKE_CXX_STANDARD 23)
