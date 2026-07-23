@@ -1,11 +1,10 @@
+.build/
 build/
+out/
 
+# CMake
 CMakeUserPresets.json
 .cmake/
-
-vcpkg/
-vcpkg_installed/
-.vcpkg/
 
 # Visual Studio (MSVC)
 .vs/

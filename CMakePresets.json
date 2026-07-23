@@ -5,10 +5,11 @@
             "name": "base",
             "hidden": true,
             "generator": "Ninja",
-            "binaryDir": "${sourceDir}/build/${presetName}/cmake-cache",
+            "binaryDir": "${sourceDir}/.build/${presetName}/cmake-cache",
             "cacheVariables": {
-                "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/build/${presetName}/bin",
-                "CMAKE_LIBRARY_OUTPUT_DIRECTORY": "${sourceDir}/build/${presetName}/bin"
+                "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/.build/${presetName}/out",
+                "CMAKE_LIBRARY_OUTPUT_DIRECTORY": "${sourceDir}/.build/${presetName}/out",
+                "CMAKE_ARCHIVE_OUTPUT_DIRECTORY": "${sourceDir}/.build/${presetName}/out"
             }
         },
         {
@@ -38,7 +39,7 @@
         {
             "name": "x64-release",
             "displayName": "x64 Release",
-            "inherits": "x64-debug",
+            "inherits": "windows-base",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
                 "CMAKE_PREFIX_PATH": "$env{VCPKG_ROOT}/installed/x64-windows/include;$env{VCPKG_ROOT}/installed/x64-windows/lib",
@@ -63,7 +64,7 @@
         {
             "name": "x86-release",
             "displayName": "x86 Release",
-            "inherits": "x86-debug",
+            "inherits": "windows-base",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
                 "CMAKE_PREFIX_PATH": "$env{VCPKG_ROOT}/installed/x86-windows/include;$env{VCPKG_ROOT}/installed/x86-windows/lib",
@@ -166,6 +167,36 @@
             "name": "linux-release-arm64",
             "inherits": "base-build",
             "configurePreset": "linux-release-arm64"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "base-test",
+            "hidden": true,
+            "execution": {
+                "noTestsAction": "ignore",
+                "stopOnFailure": false
+            }
+        },
+        {
+            "name": "x64-debug",
+            "inherits": "base-test",
+            "configurePreset": "x64-debug"
+        },
+        {
+            "name": "x86-debug",
+            "inherits": "base-test",
+            "configurePreset": "x86-debug"
+        },
+        {
+            "name": "linux-debug-x86_64",
+            "inherits": "base-test",
+            "configurePreset": "linux-debug-x86_64"
+        },
+        {
+            "name": "linux-debug-arm64",
+            "inherits": "base-test",
+            "configurePreset": "linux-debug-arm64"
         }
     ]
 }
