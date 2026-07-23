@@ -38,11 +38,11 @@ endif()
 source_group(TREE "${CMAKE_SOURCE_DIR}/src/app" FILES ${SOURCES_APP})
 
 ## Copies resources/_export folder's content
-add_custom_command(
-    TARGET ${TARGET_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/resources/_export"
-        "$<TARGET_FILE_DIR:${TARGET_NAME}>"
-    COMMENT "Copying resources to build directory after build..."
+#add_custom_command(
+#    TARGET ${TARGET_NAME} POST_BUILD
+#    COMMAND ${CMAKE_COMMAND} -E copy_directory
+#        "${CMAKE_SOURCE_DIR}/resources/_export"
+#        "$<TARGET_FILE_DIR:${TARGET_NAME}>"
+#    COMMENT "Copying resources to build directory after build..."
 )
 ###
