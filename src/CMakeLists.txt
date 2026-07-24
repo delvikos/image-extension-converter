@@ -44,5 +44,5 @@ source_group(TREE "${CMAKE_SOURCE_DIR}/src/app" FILES ${SOURCES_APP})
 #        "${CMAKE_SOURCE_DIR}/resources/_export"
 #        "$<TARGET_FILE_DIR:${TARGET_NAME}>"
 #    COMMENT "Copying resources to build directory after build..."
-)
+#)
 ###
