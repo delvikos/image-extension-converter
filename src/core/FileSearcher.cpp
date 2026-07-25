@@ -49,7 +49,7 @@ namespace imgexc
 						}
 						else if (std::filesystem::is_regular_file(current))
 						{
-							if (std::find(paths.begin(), paths.end(), path) == paths.end())
+							if (std::find(paths.begin(), paths.end(), current) == paths.end())
 								paths.push_back(current);
 						}
 					}
@@ -64,33 +64,5 @@ namespace imgexc
 
 			if (!std::filesystem::exists(parent_folder_path)) break;
 		}
-	}
-
-	std::expected<std::vector<std::filesystem::path>, int> FileSearcher::Find(std::initializer_list<std::string_view> args) noexcept
-	{
-		std::vector<std::filesystem::path> paths;
-
-		for (auto it : args)
-		{
-			auto path{ std::filesystem::absolute(it) };
-			if (it.contains('*') || it.contains('?'))
-			{
-				ProcessMask(path.root_path(), path, (++(++path.begin())), paths);
-			}
-			else if (std::filesystem::exists(path) && std::filesystem::is_regular_file(path))
-			{
-				if(std::find(paths.begin(), paths.end(), path) == paths.end())
-					paths.push_back(path);
-				else
-					return std::unexpected(2);
-			}
-			else
-			{
-				return std::unexpected(1);
-			}
-		}
-
-		paths.shrink_to_fit();
-		return paths;
 	}
 }
