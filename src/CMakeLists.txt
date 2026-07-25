@@ -3,7 +3,7 @@
 #
 
 ### Core
-file(GLOB_RECURSE SOURCES_CORE
+file(GLOB_RECURSE SOURCES_CORE CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/src/core/*.cpp")
 
 if(SOURCES_CORE)
@@ -22,7 +22,7 @@ source_group(TREE "${CMAKE_SOURCE_DIR}/src/core" FILES ${SOURCES_CORE})
 
 ### App
 set(TARGET_NAME "App")
-file(GLOB_RECURSE SOURCES_APP
+file(GLOB_RECURSE SOURCES_APP CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/src/app/*.cpp")
 
 add_executable(${TARGET_NAME})
