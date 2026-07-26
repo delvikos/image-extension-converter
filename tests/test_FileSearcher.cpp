@@ -11,7 +11,7 @@ class test_FileSearcher : public ::testing::Test
 
 };
 #if 0
-// Тесты функции Find
+// Deprecated.
 
 TEST_F(test_FileSearcher, Find_SingleFileExists_ReturnsPath)
 {

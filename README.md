@@ -2,12 +2,6 @@
 
 Console utility for batch changing the extension (and/or format) of image files in a specified directory. Quickly convert all graphics to a single type, e.g., turn all `.jpg` into `.png`, or simply rename extensions without re-encoding. Supports recursive traversal of subdirectories.
 
-## Features
-
-- Recursive processing of all subfolders.
-- Specify input and output directories (if no output is given, files are overwritten in place).
-- Simple command‑line interface.
-
 ## Build Requirements
 
 - C++23‑compatible compiler (GCC 7+, Clang 5+, MSVC 2019+)
@@ -52,37 +46,17 @@ Options:
 | Argument               | Description |
 |------------------------|-------------|
 | `-e, --extension`      | New extension for files (e.g., `png`, `jpg`). Without a dot. |
-| `-i, --input`          | Path to the input directory (required). |
-| `-o, --output`         | Path to the output directory (optional). If omitted, files are changed in place. |
-| `-r, --recursive`      | Process all subdirectories recursively. |
-| `-c, --convert`        | Perform actual image re‑encoding (not just renaming). Requires appropriate libraries. |
+| `-i, --in`			 | Path to the input directory (required). |
+| `-o, --out`			 | Path to the output directory (optional). If omitted, files are changed in place. |
+| `-r, --remove`		 | Remove source file. |
 | `-h, --help`           | Show help message. |
 
 ### Examples
 
-1. **Simple extension rename in the current folder** (no recursion):
-
 ```bash
-imgexc -e png -i ./images
+imgexc -i ./image.png -o . -e png 
+imgexc -i ./*.jpg -o . -e png 
 ```
-
-All files in `./images` get the `.png` extension (e.g., `photo.jpg` → `photo.png`).
-
-2. **Recursive extension change with saving to another folder**:
-
-```bash
-imgexc --extension webp --input ./originals --output ./converted --recursive
-```
-
-The subfolder structure in `./converted` will mirror that of `./originals`.
-
-3. **Convert all JPEG files to PNG**:
-
-```bash
-imgexc -e png -i ./photos -o ./pngs -c
-```
-
-Files are re‑encoded to PNG format (if support is enabled).
 
 ## Contributions & Support
 

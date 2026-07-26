@@ -48,7 +48,7 @@ namespace imgexc
 		/// </returns>
 		template<class Iterator>
 			requires requires (Iterator it) { ++it; it++; *it; }
-		static std::expected<std::vector<std::filesystem::path>, int> Find(Iterator begin, Iterator end) noexcept
+		static std::expected<std::vector<std::filesystem::path>, std::pair<int, std::string>> Find(Iterator begin, Iterator end) noexcept
 		{
 			std::vector<std::filesystem::path> paths;
 
@@ -66,11 +66,11 @@ namespace imgexc
 						if (std::find(paths.begin(), paths.end(), path) == paths.end())
 							paths.push_back(path);
 						else
-							return std::unexpected(2);
+							return std::unexpected(std::make_pair(2, path.string()));
 					}
 					else
 					{
-						return std::unexpected(1);
+						return std::unexpected(std::make_pair(1, path.string()));
 					}
 					
 				}

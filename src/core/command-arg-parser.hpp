@@ -44,7 +44,7 @@ namespace imgexc
 			/// <returns>A reference to the current object for method chaining.</returns>
 			ArgWrapper& Label(std::string label);
 			/// <summary>Defines the keys/flags used to match this argument during parsing.</summary>
-			/// <param name="key_list">An initializer list of string keys ({"-f", "--file"}) or ({}) for "zero-key" argument.</param>
+			/// <param name="key_list">An initializer list of string keys ({"f", "file"}) or ({}) for "zero-key" argument.</param>
 			/// <returns>A reference to the current object for method chaining.</returns>
 			ArgWrapper& Keys(std::initializer_list<std::string> key_list);
 			/// <summary>Sets an empty list of keys, typically used for "zero-key" argument.</summary>
