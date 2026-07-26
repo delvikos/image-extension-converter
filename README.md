@@ -30,9 +30,6 @@ The project natively integrates with IDEs that support the CMake Presets specifi
 - **Visual Studio** (2019/2022): both *C++ CMake tools for Windows* and *Linux Development with C++* workloads are required for cross‑platform CMake development. Open the project folder – the IDE will automatically detect the presets.
 - **VS Code**: install the **CMake Tools** extension. After opening the folder, select the desired preset in the CMake panel and click "Build".
 
----
-НЕАКТУАЛЬНО ↓
-
 ## Usage 
 
 General syntax:
@@ -45,11 +42,16 @@ Options:
 
 | Argument               | Description |
 |------------------------|-------------|
-| `-e, --extension`      | New extension for files (e.g., `png`, `jpg`). Without a dot. |
-| `-i, --in`			 | Path to the input directory (required). |
-| `-o, --out`			 | Path to the output directory (optional). If omitted, files are changed in place. |
-| `-r, --remove`		 | Remove source file. |
-| `-h, --help`           | Show help message. |
+| `-h, --help`           | Print help message. |
+| `-v, --version`        | Print version. |
+| `-i, --in`			 | Select images to convert. |
+| `-o, --out`			 | Folder to store converted images. |
+| `-e, --extension`      | New extension for files (e.g., `png`, `jpg`). |
+| `-r, --remove`		 | Remove source files. |
+| `--remove-yes`         | Always agree with file removing. |
+| `--replace-yes`        | Always replace the same filepaths. |
+| `--replace-no`         | Never replace the same filepaths. |
+
 
 ### Examples
 

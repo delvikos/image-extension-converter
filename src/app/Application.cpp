@@ -53,7 +53,7 @@ namespace imgexc
 			.Keys({ "e", "extension" })
 			.ParamAmount(1)
 			.ParamRequired()
-			.Description("Select an extension to convert.")
+			.Description("New extension for files (e.g., `png`, `jpg`).")
 			.EndArg()
 
 			.BeginArg()
