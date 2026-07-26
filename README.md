@@ -35,7 +35,7 @@ The project natively integrates with IDEs that support the CMake Presets specifi
 General syntax:
 
 ```bash
-imgexc --extension <new_extension> --input <input_directory> [--output <output_directory>] [--recursive] [--convert] [--help]
+imgexc --extension <new extension> --in <input files> --out <output directory>
 ```
 
 Options:
