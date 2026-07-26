@@ -12,8 +12,8 @@ enable_testing()
 ## Projest settings
 project (
   "imgexc"
-  VERSION 0.0.2
-  DESCRIPTION "Console utility for batch changing the extension (and/or format) of image files"
+  VERSION 1.0.0
+  DESCRIPTION "Console utility for converting image files' format."
   #HOMEPAGE_URL "https://PLACEHOLDER.com"
   LANGUAGES CXX
   )

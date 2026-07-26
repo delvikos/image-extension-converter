@@ -12,7 +12,8 @@ if(SOURCES_CORE)
     target_include_directories(Core PUBLIC "${CMAKE_SOURCE_DIR}/src")
 
     target_sources(Core PRIVATE ${SOURCES_CORE})
-    #target_link_libraries(CORE ...)
+    
+
     #...
 endif()
 
@@ -21,7 +22,7 @@ source_group(TREE "${CMAKE_SOURCE_DIR}/src/core" FILES ${SOURCES_CORE})
 ###
 
 ### App
-set(TARGET_NAME "App")
+set(TARGET_NAME "imgexc")
 file(GLOB_RECURSE SOURCES_APP CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/src/app/*.cpp")
 
@@ -31,9 +32,9 @@ target_include_directories(${TARGET_NAME} PRIVATE "${CMAKE_SOURCE_DIR}/src")
 
 target_sources(${TARGET_NAME} PRIVATE ${SOURCES_APP})
 if(TARGET Core)
-    target_link_libraries(${TARGET_NAME} Core)
+    target_link_libraries(${TARGET_NAME} PRIVATE Core)
 endif()
-
+target_link_libraries(${TARGET_NAME} PRIVATE indicators)
 ## Match VS filters to directory structure on disk
 source_group(TREE "${CMAKE_SOURCE_DIR}/src/app" FILES ${SOURCES_APP})
 
