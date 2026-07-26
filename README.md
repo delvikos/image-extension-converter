@@ -56,7 +56,7 @@ Options:
 ### Examples
 
 ```bash
-imgexc -i ./image.png -o . -e png 
+imgexc -i ./image.png -o . -e jpg 
 imgexc -i ./*.jpg -o . -e png 
 ```
 
