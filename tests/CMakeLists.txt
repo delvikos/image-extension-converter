@@ -6,7 +6,7 @@ option(${PROJECT_NAME}_build_tests "Вefines whether to build tests." TRUE)
 
 if(${PROJECT_NAME}_build_tests)
 
-    file(GLOB_RECURSE SOURCES_TESTS
+    file(GLOB_RECURSE SOURCES_TESTS CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/tests/*.cpp")
 
     if(SOURCES_TESTS)
