@@ -232,6 +232,7 @@ namespace imgexc
 			int convert_success = 0;
 			int convert_failure = 0;
 			std::string error_message;
+			int replace_flag{ 0 }; // 0 - not answered, 1 - replace; 2 - no replace
 			for (auto& in_filepath : files.value())
 			{
 				// Make output filepath
@@ -242,13 +243,14 @@ namespace imgexc
 				// Replacement check
 				if (fs::exists(out_filepath))
 				{
-					bool replace_flag { false };
-
-					if (args.HasArg("replace-yes")) replace_flag = true;
-					else if (args.HasArg("replace-no")) replace_flag = false;
-					else replace_flag = AwaitConfirm("File with the same name was found in target folder. Replace, [y/n]? ", "y", "n");
-
-					if (!replace_flag)
+					if (replace_flag == 0)
+					{
+						if (args.HasArg("replace-yes")) replace_flag = 1;
+						else if (args.HasArg("replace-no")) replace_flag = 2;
+						else replace_flag = AwaitConfirm("File with the same name was found in target folder. Replace, [y/n]? ", "y", "n")? 1 : 2;
+					}
+					
+					if (replace_flag == 2)
 					{
 						int number_current{ 1 };
 						while (fs::exists(out_filepath))
@@ -345,7 +347,7 @@ namespace imgexc
 	{
 		while (true)
 		{
-			std::cout << "File with the same name was found in target folder. Replace, [y/n]? ";
+			std::cout << message;
 			std::string response;
 			std::cin >> response;
 

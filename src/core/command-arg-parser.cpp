@@ -210,7 +210,10 @@ namespace imgexc
 			{
 				if (argv[i] == nullptr) continue;
 
-				input_string.append(argv[i]);
+				std::string arg(argv[i]);
+				if (arg.contains(' ')) arg = std::format("\"{}\"", arg);
+
+				input_string.append(arg);
 
 				if (i + 1 < argc)
 					input_string.append(" ");
