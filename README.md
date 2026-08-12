@@ -52,6 +52,18 @@ Options:
 | `--replace-yes`        | Always replace the same filepaths. |
 | `--replace-no`         | Never replace the same filepaths. |
 
+### Supported extensions
+
+| Extension | Support |
+|-----------|---------|
+| JPG / JPEG | RW |
+| PNG | RW |
+| TGA | RW |
+| BMP | RW |
+| PSD | R |
+| GIF | R |
+| PIC | R |
+| PNM | R |
 
 ### Examples
 
