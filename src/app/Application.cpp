@@ -223,7 +223,7 @@ namespace imgexc
 			// Progress bar init
 			indicators::ProgressBar bar{
 			  indicators::option::BarWidth{50},
-			  indicators::option::MaxProgress{files.value().size()*2},
+			  indicators::option::MaxProgress{files.value().size() * 2},
 			  indicators::option::Start{"["},
 			  indicators::option::Fill{"="},
 			  indicators::option::Lead{">"},
@@ -265,7 +265,7 @@ namespace imgexc
 					if (replace_flag == 2)
 					{
 						int number_current{ 1 };
-						while (fs::exists(out_filepath))
+						while (fs::exists(out_filepath) || (std::find_if(iotargets.begin(), iotargets.end(), [&](const auto& i) {return i.second == out_filepath;}) != iotargets.end()))
 						{
 							out_filepath = target_directory;
 
