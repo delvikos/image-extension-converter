@@ -180,7 +180,7 @@ namespace imgexc
 
 			// Arg description
 			//if(!it.description_.empty()) description.append(std::format(":\n   {}\n", it.description_));
-			if (!it.description_.empty()) description.append(std::format(":\n\t{}\n", it.description_));
+			if (!it.description_.empty()) description.append(std::format(":\n\t{}\n\n", it.description_));
 			else description.append("\n");
 			//
 		}
