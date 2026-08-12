@@ -8,6 +8,7 @@
 #include <iostream>
 #include <format>
 #include <thread>
+#include <future>
 
 namespace fs = std::filesystem;
 
@@ -223,7 +224,7 @@ namespace imgexc
 			// Progress bar init
 			indicators::ProgressBar bar{
 			  indicators::option::BarWidth{50},
-			  indicators::option::MaxProgress{files.value().size() * 2},
+			  indicators::option::MaxProgress{files.value().size() + 3},
 			  indicators::option::Start{"["},
 			  indicators::option::Fill{"="},
 			  indicators::option::Lead{">"},
@@ -232,7 +233,7 @@ namespace imgexc
 			  indicators::option::ShowPercentage{true},
 			  indicators::option::FontStyles{std::vector<indicators::FontStyle>{indicators::FontStyle::bold}}
 			};
-			bar.set_progress(0);
+			bar.tick(); // bar first update
 			std::cout << "\033[?25l" << std::flush; // hide cursor
 			//
 
@@ -292,26 +293,34 @@ namespace imgexc
 				iotargets.emplace_back(in_filepath, out_filepath);
 			}
 
-			std::vector<std::thread> threads;
-			threads.reserve(iotargets.size());
+			// Converting
+			unsigned int max_threads = std::thread::hardware_concurrency();
+			if (max_threads == 0) max_threads = 4;
+
+			std::vector<std::future<void>> futures;
 			std::vector<int> statuses(iotargets.size(), -1);
 
-			// Converting
-			for (int i{ 0 }; i < iotargets.size(); ++i)
-			{
-				threads.emplace_back(ThreadConvertFunc, iotargets[i].first, iotargets[i].second, std::ref(statuses[i]));
+			for (int i{ 0 }; i < iotargets.size(); ++i) {
+				if (futures.size() >= max_threads) {
+					futures.begin()->wait();
+					futures.erase(futures.begin());
+				}
 
-				// Bar update 1
+				futures.push_back(std::async(std::launch::async, ThreadConvertFunc, iotargets[i].first, iotargets[i].second, std::ref(statuses[i])));
+
+				// Bar update
 				bar.tick();
 			}
 
+			for (auto& f : futures) {
+				f.wait();
+			}
+
+			// Bar prefinal update
+			bar.tick();
+
 			for (int i{ 0 }; i < iotargets.size(); ++i)
 			{
-				threads[i].join();
-
-				// Bar update 2
-				bar.tick();
-
 				// Status check
 				if (statuses[i] != 0)
 				{
@@ -350,6 +359,9 @@ namespace imgexc
 
 				++convert_success;
 			}
+
+			// Bar final update
+			bar.tick();
 
 			std::cout << "\033[?25h" << std::flush; // show cursor
 
