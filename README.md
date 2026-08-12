@@ -56,14 +56,14 @@ Options:
 
 | Extension | Support |
 |-----------|---------|
-| JPG / JPEG | RW |
-| PNG | RW |
-| TGA | RW |
-| BMP | RW |
-| PSD | R |
-| GIF | R |
-| PIC | R |
-| PNM | R |
+| JPG/JPEG  | RW	  |
+| PNG		| RW	  |
+| TGA		| RW	  |
+| BMP		| RW	  |
+| PSD		| R		  |
+| GIF		| R		  |
+| PIC		| R		  |
+| PNM		| R		  |
 
 ### Examples
 
