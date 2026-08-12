@@ -70,6 +70,7 @@ Options:
 ```bash
 imgexc -i ./image.png -o . -e jpg 
 imgexc -i ./*.jpg -o . -e png 
+imgexc -i './folder name/file.jpg' -o './out/' -e png 
 ```
 
 ## Contributions & Support
