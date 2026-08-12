@@ -7,13 +7,20 @@
 
 #include <iostream>
 #include <format>
+#include <thread>
+#include <future>
 
 namespace fs = std::filesystem;
 
+static void ThreadConvertFunc(fs::path in, fs::path out, int& status)
+{
+	status = imgexc::ImageConverter::Convert(in.string(), out.string());
+}
+
 namespace imgexc
 {
-	
-	bool Application::Init() &
+
+	bool Application::Init()&
 	{
 		// Options
 		sm_Parser
@@ -58,7 +65,7 @@ namespace imgexc
 
 			.BeginArg()
 			.Label("remove")
-			.Keys({ "r"})
+			.Keys({ "r" })
 			.ParamNotExist()
 			.Description("Remove source files.")
 			.EndArg()
@@ -88,7 +95,7 @@ namespace imgexc
 		return true;
 	}
 
-	bool imgexc::Application::Process(int argc, char** argv) &
+	bool imgexc::Application::Process(int argc, char** argv)&
 	{
 		auto args{ sm_Parser.Parse(argc, argv) };
 
@@ -211,12 +218,13 @@ namespace imgexc
 
 			std::string extension(ex.value().front());
 
-			fs::path target_directory (out.value().front());
+			fs::path target_directory(out.value().front());
 			if (!fs::exists(target_directory)) fs::create_directories(target_directory);
 
 			// Progress bar init
 			indicators::ProgressBar bar{
 			  indicators::option::BarWidth{50},
+			  indicators::option::MaxProgress{files.value().size() + 3},
 			  indicators::option::Start{"["},
 			  indicators::option::Fill{"="},
 			  indicators::option::Lead{">"},
@@ -225,33 +233,40 @@ namespace imgexc
 			  indicators::option::ShowPercentage{true},
 			  indicators::option::FontStyles{std::vector<indicators::FontStyle>{indicators::FontStyle::bold}}
 			};
-			float progress_current = 0;
-			float progress_step = 100.0f / files->size();
+			bar.tick(); // bar first update
+			std::cout << "\033[?25l" << std::flush; // hide cursor
 			//
 
+			std::vector<std::pair<fs::path, fs::path>> iotargets;
+			iotargets.reserve(files.value().size());
+
+			std::string error_message;
 			int convert_success = 0;
 			int convert_failure = 0;
-			std::string error_message;
+			int replace_flag{ 0 }; // 0 - not answered, 1 - replace; 2 - no replace
+
+			// Set In/Out targets
 			for (auto& in_filepath : files.value())
 			{
 				// Make output filepath
-				std::string name (in_filepath.stem().string());
+				std::string name(in_filepath.stem().string());
 				fs::path out_filepath = target_directory;
 				out_filepath /= std::format("{}.{}", name, extension);
 
 				// Replacement check
 				if (fs::exists(out_filepath))
 				{
-					bool replace_flag { false };
+					if (replace_flag == 0)
+					{
+						if (args.HasArg("replace-yes")) replace_flag = 1;
+						else if (args.HasArg("replace-no")) replace_flag = 2;
+						else replace_flag = AwaitConfirm("File with the same name was found in target folder. Replace, [y/n]? ", "y", "n") ? 1 : 2;
+					}
 
-					if (args.HasArg("replace-yes")) replace_flag = true;
-					else if (args.HasArg("replace-no")) replace_flag = false;
-					else replace_flag = AwaitConfirm("File with the same name was found in target folder. Replace, [y/n]? ", "y", "n");
-
-					if (!replace_flag)
+					if (replace_flag == 2)
 					{
 						int number_current{ 1 };
-						while (fs::exists(out_filepath))
+						while (fs::exists(out_filepath) || (std::find_if(iotargets.begin(), iotargets.end(), [&](const auto& i) {return i.second == out_filepath;}) != iotargets.end()))
 						{
 							out_filepath = target_directory;
 
@@ -275,33 +290,63 @@ namespace imgexc
 				}
 				//
 
-				int convert_status{ ImageConverter::Convert(in_filepath.string(), out_filepath.string()) };
-				// Check convert status
-				if (convert_status != 0)
+				iotargets.emplace_back(in_filepath, out_filepath);
+			}
+
+			// Converting
+			unsigned int max_threads = std::thread::hardware_concurrency();
+			if (max_threads == 0) max_threads = 4;
+
+			std::vector<std::future<void>> futures;
+			std::vector<int> statuses(iotargets.size(), -1);
+
+			for (int i{ 0 }; i < iotargets.size(); ++i) {
+				if (futures.size() >= max_threads) {
+					futures.begin()->wait();
+					futures.erase(futures.begin());
+				}
+
+				futures.push_back(std::async(std::launch::async, ThreadConvertFunc, iotargets[i].first, iotargets[i].second, std::ref(statuses[i])));
+
+				// Bar update
+				bar.tick();
+			}
+
+			for (auto& f : futures) {
+				f.wait();
+			}
+
+			// Bar prefinal update
+			bar.tick();
+
+			for (int i{ 0 }; i < iotargets.size(); ++i)
+			{
+				// Status check
+				if (statuses[i] != 0)
 				{
-					switch (convert_status)
+					switch (statuses[i])
 					{
 					case 2:
-						error_message += std::format("Invalid input filepath!\nFile: \"{}\"\n\n", in_filepath.string());
+						error_message += std::format("Invalid input filepath!\nFile: \"{}\"\n\n", iotargets[i].first.string());
 						break;
 					case 3:
-						error_message += std::format("Invalid output filepath!\nFile: \"{}\"\n\n", out_filepath.string());
+						error_message += std::format("Invalid output filepath!\nFile: \"{}\"\n\n", iotargets[i].second.string());
 						break;
 					case 4:
-						error_message += std::format("Invalid or unsupported input file extension!\nExtension: \"{}\"\nFile: \"{}\"\n\n", in_filepath.extension().string(), in_filepath.string());
+						error_message += std::format("Invalid or unsupported input file extension!\nExtension: \"{}\"\nFile: \"{}\"\n\n", iotargets[i].first.extension().string(), iotargets[i].first.string());
 						break;
 					case 5:
-						error_message += std::format("Invalid or unsupported output file extension!\nExtension: \"{}\"\nFile: \"{}\"\n\n", out_filepath.extension().string(), out_filepath.string());
+						error_message += std::format("Invalid or unsupported output file extension!\nExtension: \"{}\"\nFile: \"{}\"\n\n", iotargets[i].second.extension().string(), iotargets[i].second.string());
 						break;
 					case 6:
-						error_message += std::format("Image loading failure!\nPath: \"{}\"\n\n", in_filepath.string());
+						error_message += std::format("Image loading failure!\nPath: \"{}\"\n\n", iotargets[i].first.string());
 						break;
 					case 7:
-						error_message += std::format("Image creation failure!\nPath: \"{}\"\n\n", out_filepath.string());
+						error_message += std::format("Image creation failure!\nPath: \"{}\"\n\n", iotargets[i].second.string());
 						break;
 					case 1:
 					default:
-						error_message += std::format("Unknown image converting failure!\nFile: \"{}\"\nTo Extension: \"{}\"\n\n", in_filepath.string(), out_filepath.extension().string());
+						error_message += std::format("Unknown image converting failure!\nFile: \"{}\"\nTo Extension: \"{}\"\n\n", iotargets[i].first.string(), iotargets[i].second.extension().string());
 						break;
 					}
 
@@ -310,13 +355,16 @@ namespace imgexc
 				}
 
 				// Remove source file if required
-				if (remove_source_file) fs::remove(in_filepath);
-				++convert_success;
+				if (remove_source_file) fs::remove(iotargets[i].first);
 
-				// Update progress bar
-				progress_current += progress_step;
-				bar.set_progress(std::round(progress_current));
+				++convert_success;
 			}
+
+			// Bar final update
+			bar.tick();
+
+			std::cout << "\033[?25h" << std::flush; // show cursor
+
 
 			if (!error_message.empty()) std::cout << error_message << "\n";
 			//
@@ -338,14 +386,25 @@ namespace imgexc
 
 	inline void Application::PrintHelpMessage()
 	{
-		std::cout << std::format("Console utility for converting image files' format.\n\n[Options]\n\n{}\n", sm_Parser.GetArgsDescription());
+		std::cout << std::format("Console utility for converting image files' extension.\n\n"
+			"| Extension | Supported |\n"
+			"| --------- | --------- |\n"
+			"| JPG/JPEG  | RW        |\n"
+			"| PNG       | RW        |\n"
+			"| TGA       | RW        |\n"
+			"| BMP       | RW        |\n"
+			"| PSD       | R         |\n"
+			"| GIF       | R         |\n"
+			"| PIC       | R         |\n"
+			"| PNM       | R         |"
+			"\n\n[Options]\n\n{}\n", sm_Parser.GetArgsDescription());
 	}
 
 	bool Application::AwaitConfirm(std::string_view message, std::string_view agree, std::string_view decline)
 	{
 		while (true)
 		{
-			std::cout << "File with the same name was found in target folder. Replace, [y/n]? ";
+			std::cout << message;
 			std::string response;
 			std::cin >> response;
 

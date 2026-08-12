@@ -180,7 +180,7 @@ namespace imgexc
 
 			// Arg description
 			//if(!it.description_.empty()) description.append(std::format(":\n   {}\n", it.description_));
-			if (!it.description_.empty()) description.append(std::format(":\n\t{}\n", it.description_));
+			if (!it.description_.empty()) description.append(std::format(":\n\t{}\n\n", it.description_));
 			else description.append("\n");
 			//
 		}
@@ -210,7 +210,10 @@ namespace imgexc
 			{
 				if (argv[i] == nullptr) continue;
 
-				input_string.append(argv[i]);
+				std::string arg(argv[i]);
+				if (arg.contains(' ')) arg = std::format("\"{}\"", arg);
+
+				input_string.append(arg);
 
 				if (i + 1 < argc)
 					input_string.append(" ");
