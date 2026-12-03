@@ -39,22 +39,18 @@ namespace imgexc
 
 	std::pair<std::string, std::string> ImageConverter::PrepareExtension(std::string_view in_filepath, std::string_view out_filepath) noexcept
 	{
-		std::string_view in_extension{ in_filepath.substr(in_filepath.find_last_of('.') + 1) };
-		std::string_view out_extension{ out_filepath.substr(out_filepath.find_last_of('.') + 1) };
-
-		std::string in;
-		if (in_extension == "jpeg") in = "jpg";
-		else in = in_extension;
-
-		std::string out;
-		if (out_extension == "jpeg") out = "jpg";
-		else out = out_extension;
+		std::string in_extension{ in_filepath.substr(in_filepath.find_last_of('.') + 1) };
+		std::string out_extension{ out_filepath.substr(out_filepath.find_last_of('.') + 1) };
 
 		// Make lower-case
-		std::transform(in.begin(), in.end(), in.begin(), [](unsigned char c) {return std::tolower(c);});
-		std::transform(out.begin(), out.end(), out.begin(), [](unsigned char c) {return std::tolower(c);});
+		std::transform(in_extension.begin(), in_extension.end(), in_extension.begin(), [](unsigned char c) {return std::tolower(c);});
+		std::transform(out_extension.begin(), out_extension.end(), out_extension.begin(), [](unsigned char c) {return std::tolower(c);});
 
-		return std::make_pair(in, out);
+		// JPEG -> JPG
+		if (in_extension == "jpeg") in_extension = "jpg";
+		if (out_extension == "jpeg") out_extension = "jpg";
+
+		return std::make_pair(in_extension, out_extension);
 	}
 
 	// 0 - ok
@@ -62,8 +58,6 @@ namespace imgexc
 	// 5 - invalid out extension
 	int ImageConverter::CheckExtensions(const std::string& in_extension, const std::string& out_extension) noexcept
 	{
-		if (in_extension == out_extension) return 0;
-
 		auto in_it{ m_SupportedExtensions.find(in_extension) };
 		auto out_it{ m_SupportedExtensions.find(out_extension) };
 		if (in_it == m_SupportedExtensions.end() || in_it->second.second.find("R") == in_it->second.second.npos) return 4;
