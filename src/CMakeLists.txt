@@ -13,7 +13,7 @@ if(SOURCES_CORE)
 
     target_sources(Core PRIVATE ${SOURCES_CORE})
     
-
+    target_link_libraries(Core PRIVATE webpdecoder)
     #...
 endif()
 
@@ -35,6 +35,7 @@ if(TARGET Core)
     target_link_libraries(${TARGET_NAME} PRIVATE Core)
 endif()
 target_link_libraries(${TARGET_NAME} PRIVATE indicators)
+
 ## Match VS filters to directory structure on disk
 source_group(TREE "${CMAKE_SOURCE_DIR}/src/app" FILES ${SOURCES_APP})
 

@@ -9,10 +9,10 @@ if (POLICY CMP0141)
 endif()
 enable_testing()
 
-## Projest settings
+## Project settings
 project (
   "imgexc"
-  VERSION 1.0.0
+  VERSION 1.0.2
   DESCRIPTION "Console utility for converting image files' format."
   #HOMEPAGE_URL "https://PLACEHOLDER.com"
   LANGUAGES CXX

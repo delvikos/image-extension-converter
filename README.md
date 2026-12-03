@@ -64,6 +64,7 @@ Options:
 | GIF		| R		  |
 | PIC		| R		  |
 | PNM		| R		  |
+| WEBP		| R		  |
 
 ### Examples
 
